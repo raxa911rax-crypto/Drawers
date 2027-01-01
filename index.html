@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>مجسم دروج حوض السيارة</title>
+<title>منظم ادراج الشنفرى</title>
 <meta name="claude:search" content="مجسم ثلاثي الأبعاد لوحدة دروج لحوض السيارة مع مكان لثلاجة متنقلة. يمكن تدويره وتكبيره وفتح الأدراج وإظهار المقاسات بالسنتيمتر. 3D truck bed drawer and fridge slot model.">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -19,17 +19,21 @@ p{margin:2px 0;font-size:.85rem;opacity:.75}
 #view{flex:1;position:relative;overflow:hidden;touch-action:none;min-height:0}
 canvas{display:block}
 .dim{position:absolute;transform:translate(-50%,-50%);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:0 6px;font-size:.8rem;pointer-events:none;white-space:nowrap}
+.name{position:absolute;transform:translate(-50%,-50%);background:var(--panel);border:1px solid var(--on);border-radius:6px;padding:2px 8px;text-align:center;font-size:.8rem;font-weight:600;line-height:1.35;pointer-events:none;white-space:nowrap}
+.name small{display:block;font-size:.68rem;font-weight:400;direction:ltr;opacity:.75}
 nav{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px 14px;justify-content:center}
 button{font:inherit;font-size:.9rem;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
 button[aria-pressed="true"]{background:var(--on);color:var(--onink);border-color:var(--on)}
 </style>
 </head>
 <body>
-<header><h1>دروج حوض السيارة مع مكان الثلاجة</h1><p>اضغط على أي درج يفتح أو يسكّر. اسحب للتدوير، وقرّب بإصبعين. المقاسات بالسنتيمتر.</p></header>
+<header><h1>منظم ادراج الشنفرى</h1><p>اضغط على أي درج يفتح أو يسكّر. اسحب للتدوير، وقرّب بإصبعين. المقاسات بالسنتيمتر.</p></header>
 <div id="view"></div>
 <nav>
 <button id="open" aria-pressed="false">افتح كل الأدراج</button>
-<button id="dims" aria-pressed="true">المقاسات</button>
+<button id="shelf" aria-pressed="false">فتح الرف</button>
+<button id="names" aria-pressed="true">المسميات</button>
+<button id="dims" aria-pressed="false">المقاسات</button>
 <button data-v="0,1.52">أمام</button>
 <button data-v="0,0.02">فوق</button>
 <button data-v="-0.5,1.1">منظور</button>
@@ -80,7 +84,10 @@ function drawer(x1,x2,y1,y2,travel,lock){
   }else box(cx-7,cx+7,1.9,3.1,35,37,metal,g);
 }
 drawer(-65,-15,5,50,48,true);
-drawer(-65,-15,0,5,28,false);
+drawer(-65,-15,0,5,76,false);
+const rail=new THREE.Group();scene.add(rail);
+box(-63.1,-62.6,1.9,2.9,-31,31,metal,rail);
+box(-17.4,-16.9,1.9,2.9,-31,31,metal,rail);
 drawer(-15,23,28,50,38,true);
 drawer(-15,23,0,28,55,true);
 
@@ -89,7 +96,14 @@ const labels=[['130',0,-7,36],['70',-69,52,0],['55',71,27,36],['42',44,58,0],['5
   return {e,v:new THREE.Vector3(x,y,z),front:z>30};
 });
 
-let th=-.5,ph=1.1,zoom=1,showDims=true,tap=null;
+let th=-.5,ph=1.1,zoom=1,showDims=false,showNames=true,tap=null;
+const names=[['درج كبير','Large drawer',-40,27,37,0],['رف سحّاب','Slide-out tray',-40,3,38,1],['درج علوي','Top drawer',4,36,37,2],['درج سفلي','Bottom drawer',4,13,37,3],['مكان الثلاجة','Fridge slot',44,28,35,-1]].map(([ar,en,x,y,z,i])=>{
+  const e=document.createElement('span');e.className='name';e.textContent=ar;
+  const s=document.createElement('small');s.textContent=en;e.appendChild(s);view.appendChild(e);
+  return {e,x,y,z,i};
+});
+const bn=document.getElementById('names');
+bn.onclick=()=>{showNames=!showNames;bn.setAttribute('aria-pressed',showNames)};
 const target=new THREE.Vector3(0,26,0),pts=new Map();
 const el=R.domElement;
 const ray=new THREE.Raycaster(),m=new THREE.Vector2();
@@ -115,8 +129,11 @@ el.onpointermove=e=>{
 };
 el.onwheel=e=>{e.preventDefault();zoom=Math.min(2.5,Math.max(.5,zoom*(e.deltaY>0?.92:1.08)))};
 const bo=document.getElementById('open'),bd=document.getElementById('dims');
-function sync(){const any=drawers.some(d=>d.open);bo.setAttribute('aria-pressed',any);bo.textContent=any?'سكّر كل الأدراج':'افتح كل الأدراج'}
-bo.onclick=()=>{const any=drawers.some(d=>d.open);drawers.forEach(d=>d.open=!any);sync()};
+const bs=document.getElementById('shelf');
+bs.onclick=()=>{clearTimeout(later);drawers[1].open=!drawers[1].open;sync()};
+function sync(){const s=drawers[1].open;bs.setAttribute('aria-pressed',s);bs.textContent=s?'سكّر الرف':'فتح الرف';const any=drawers.some(d=>d.open);bo.setAttribute('aria-pressed',any);bo.textContent=any?'سكّر كل الأدراج':'افتح كل الأدراج'}
+let later;
+bo.onclick=()=>{clearTimeout(later);const any=drawers.some(d=>d.open);drawers.forEach((d,i)=>d.open=!any&&i!==1);if(!any)later=setTimeout(()=>{drawers[1].open=true;sync()},700);sync()};
 bd.onclick=()=>{showDims=!showDims;bd.setAttribute('aria-pressed',showDims)};
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{[th,ph]=b.dataset.v.split(',').map(Number);zoom=1});
 function size(){const w=view.clientWidth,h=view.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
@@ -125,10 +142,17 @@ const v=new THREE.Vector3();
 (function loop(){
   requestAnimationFrame(loop);
   drawers.forEach(d=>{d.k+=((d.open?1:0)-d.k)*.12;d.g.position.z=d.travel*d.k});
+  const base=drawers[0].g.position.z,own=drawers[1].g.position.z;
+  drawers[1].g.position.z=base+own;rail.position.z=base+own/2;
   const k=Math.max(...drawers.map(d=>d.k));
   const d=Math.max(300,330/cam.aspect)/zoom;
   cam.position.set(d*Math.sin(ph)*Math.sin(th),d*Math.cos(ph),d*Math.sin(ph)*Math.cos(th)).add(target);
   cam.lookAt(target);cam.updateMatrixWorld();R.render(scene,cam);
+  names.forEach(n=>{
+    v.set(n.x,n.y,n.z+(n.i<0?0:drawers[n.i].g.position.z)).project(cam);
+    n.e.style.display=showNames&&Math.cos(th)>.2?'':'none';
+    n.e.style.left=(v.x+1)/2*view.clientWidth+'px';n.e.style.top=(1-v.y)/2*view.clientHeight+'px';
+  });
   labels.forEach(l=>{
     v.copy(l.v).project(cam);
     l.e.style.display=showDims&&!(l.front&&(Math.cos(th)<.2||k>.05))?'':'none';
