@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مجسم دروج حوض السيارة</title>
+<meta name="claude:search" content="مجسم ثلاثي الأبعاد لوحدة دروج لحوض السيارة مع مكان لثلاجة متنقلة. يمكن تدويره وتكبيره وفتح الأدراج وإظهار المقاسات بالسنتيمتر. 3D truck bed drawer and fridge slot model.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9edf0;--ink:#18242e;--panel:#fff;--line:#b9c3cb;--on:#17556e;--onink:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#131a20;--ink:#e8eef2;--panel:#202b33;--line:#3c4a55;--on:#7cc3dd;--onink:#0d1b22}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#131a20;--ink:#e8eef2;--panel:#202b33;--line:#3c4a55;--on:#7cc3dd;--onink:#0d1b22}
+*{box-sizing:border-box}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;display:flex;flex-direction:column}
+header{padding:12px 16px 0}
+h1{font-size:1.1rem;margin:0}
+p{margin:2px 0;font-size:.85rem;opacity:.75}
+#view{flex:1;position:relative;overflow:hidden;touch-action:none;min-height:0}
+canvas{display:block}
+.dim{position:absolute;transform:translate(-50%,-50%);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:0 6px;font-size:.8rem;pointer-events:none;white-space:nowrap}
+nav{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px 14px;justify-content:center}
+button{font:inherit;font-size:.9rem;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+button[aria-pressed="true"]{background:var(--on);color:var(--onink);border-color:var(--on)}
+</style>
+</head>
+<body>
+<header><h1>دروج حوض السيارة مع مكان الثلاجة</h1><p>اضغط على أي درج يفتح أو يسكّر. اسحب للتدوير، وقرّب بإصبعين. المقاسات بالسنتيمتر.</p></header>
+<div id="view"></div>
+<nav>
+<button id="open" aria-pressed="false">افتح كل الأدراج</button>
+<button id="dims" aria-pressed="true">المقاسات</button>
+<button data-v="0,1.52">أمام</button>
+<button data-v="0,0.02">فوق</button>
+<button data-v="-0.5,1.1">منظور</button>
+</nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const view=document.getElementById('view');
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,1,3000);
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));view.appendChild(R.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x555555,.85));
+const sun=new THREE.DirectionalLight(0xffffff,.35);sun.position.set(-80,150,120);scene.add(sun);
+const mat=c=>new THREE.MeshLambertMaterial({color:c,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
+const wood=mat(0x72767a),face=mat(0x8a8e92),inner=mat(0x5f6367),metal=mat(0x0b0b0b);
+const edge=new THREE.LineBasicMaterial({color:0x24272a});
+function box(x1,x2,y1,y2,z1,z2,m,p=scene){
+  const g=new THREE.BoxGeometry(x2-x1,y2-y1,z2-z1),o=new THREE.Mesh(g,m);
+  o.position.set((x1+x2)/2,(y1+y2)/2,(z1+z2)/2);
+  o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g),edge));p.add(o);return o;
+}
+const T=1.8;
+box(-65,65,0,T,-35,35,wood);
+box(-65,-63.2,T,48.2,-35,35,wood);
+box(-65,23,48.2,50,-35,35,wood);
+box(-15.9,-14.1,T,48.2,-35,33,inner);
+box(23,24.8,T,53.2,-35,35,wood);
+box(63.2,65,T,53.2,-35,35,wood);
+box(23,65,53.2,55,-35,35,wood);
+box(-63.2,23,T,48.2,-35,-33.2,inner);
+box(24.8,63.2,T,53.2,-35,-33.2,inner);
+
+const drawers=[];
+function drawer(x1,x2,y1,y2,travel,lock){
+  const g=new THREE.Group();scene.add(g);const me={g,travel,open:false,k:0};drawers.push(me);g.userData.d=me;
+  box(x1+.3,x2-.3,y1+.2,y2-.2,33.2,35,face,g);
+  const a=x1+2.4,b=x2-2.4,lo=y1+(y1<1?2:1),hi=Math.min(y2-2,48);
+  if(lo<hi){
+    box(a,b,lo,lo+.8,-31,33.2,inner,g);
+    box(a,a+1.2,lo+.8,hi,-31,33.2,inner,g);
+    box(b-1.2,b,lo+.8,hi,-31,33.2,inner,g);
+    box(a+1.2,b-1.2,lo+.8,hi,-31,-29.8,inner,g);
+  }
+  const cx=(x1+x2)/2;
+  if(lock){
+    box(cx-2.5,cx+2.5,y2-9,y2-4,35,36,metal,g);
+    const c=new THREE.Mesh(new THREE.CylinderGeometry(1.4,1.4,1,20),metal);
+    c.rotation.x=Math.PI/2;c.position.set(cx,y2-6.5,36.4);g.add(c);
+  }else box(cx-7,cx+7,1.9,3.1,35,37,metal,g);
+}
+drawer(-65,-15,5,50,48,true);
+drawer(-65,-15,0,5,28,false);
+drawer(-15,23,28,50,38,true);
+drawer(-15,23,0,28,55,true);
+
+const labels=[['130',0,-7,36],['70',-69,52,0],['55',71,27,36],['42',44,58,0],['50',-40,24,37],['38',4,33,37],['22',-6,40,37],['28',-6,13,37],['45',-69,29,36],['5',-69,2.5,36]].map(([t,x,y,z])=>{
+  const e=document.createElement('span');e.className='dim';e.textContent=t;view.appendChild(e);
+  return {e,v:new THREE.Vector3(x,y,z),front:z>30};
+});
+
+let th=-.5,ph=1.1,zoom=1,showDims=true,tap=null;
+const target=new THREE.Vector3(0,26,0),pts=new Map();
+const el=R.domElement;
+const ray=new THREE.Raycaster(),m=new THREE.Vector2();
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);tap=pts.size===1?[e.clientX,e.clientY]:null};
+el.onpointercancel=e=>{pts.delete(e.pointerId);tap=null};
+el.onpointerup=e=>{
+  pts.delete(e.pointerId);
+  if(!tap||Math.hypot(e.clientX-tap[0],e.clientY-tap[1])>8)return;
+  tap=null;
+  const r=el.getBoundingClientRect();
+  m.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);
+  ray.setFromCamera(m,cam);
+  const hit=ray.intersectObjects(scene.children,true).find(h=>h.object.isMesh);
+  for(let o=hit&&hit.object;o;o=o.parent)if(o.userData.d){o.userData.d.open=!o.userData.d.open;sync();break}
+};
+const spread=()=>{const[a,b]=[...pts.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
+el.onpointermove=e=>{
+  const p=pts.get(e.pointerId);if(!p)return;
+  const before=pts.size>1?spread():0,dx=e.clientX-p[0],dy=e.clientY-p[1];
+  pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size>1)zoom=Math.min(2.5,Math.max(.5,zoom*spread()/(before||1)));
+  else{th-=dx*.008;ph=Math.min(1.54,Math.max(.02,ph-dy*.008))}
+};
+el.onwheel=e=>{e.preventDefault();zoom=Math.min(2.5,Math.max(.5,zoom*(e.deltaY>0?.92:1.08)))};
+const bo=document.getElementById('open'),bd=document.getElementById('dims');
+function sync(){const any=drawers.some(d=>d.open);bo.setAttribute('aria-pressed',any);bo.textContent=any?'سكّر كل الأدراج':'افتح كل الأدراج'}
+bo.onclick=()=>{const any=drawers.some(d=>d.open);drawers.forEach(d=>d.open=!any);sync()};
+bd.onclick=()=>{showDims=!showDims;bd.setAttribute('aria-pressed',showDims)};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{[th,ph]=b.dataset.v.split(',').map(Number);zoom=1});
+function size(){const w=view.clientWidth,h=view.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(view);size();
+const v=new THREE.Vector3();
+(function loop(){
+  requestAnimationFrame(loop);
+  drawers.forEach(d=>{d.k+=((d.open?1:0)-d.k)*.12;d.g.position.z=d.travel*d.k});
+  const k=Math.max(...drawers.map(d=>d.k));
+  const d=Math.max(300,330/cam.aspect)/zoom;
+  cam.position.set(d*Math.sin(ph)*Math.sin(th),d*Math.cos(ph),d*Math.sin(ph)*Math.cos(th)).add(target);
+  cam.lookAt(target);cam.updateMatrixWorld();R.render(scene,cam);
+  labels.forEach(l=>{
+    v.copy(l.v).project(cam);
+    l.e.style.display=showDims&&!(l.front&&(Math.cos(th)<.2||k>.05))?'':'none';
+    l.e.style.left=(v.x+1)/2*view.clientWidth+'px';l.e.style.top=(1-v.y)/2*view.clientHeight+'px';
+  });
+})();
+</script>
+</body>
+</html>
